@@ -60,6 +60,7 @@ let
     "claude-code@latest"
     "dbeaver-community"
     "docker-desktop"
+    "focus"
     "font-fira-code"
     "font-fira-mono"
     "gcloud-cli"
