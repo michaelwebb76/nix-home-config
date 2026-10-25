@@ -12,33 +12,23 @@ let
   formulae = [
     "aws-sso-util"
     "awscli"
-    "broot"
     "cabal-install"
     "curl"
     "direnv"
-    "fd"
-    "fzf"
     "gh"
     "git"
-    "graphviz"
-    "htop"
     "kubernetes-cli"
     "minikube"
     "nixfmt"
     "node@22"
-    "nss"
     "openbao"
     "prettier"
     {
       name = "redis";
       restartService = true;
     }
-    "rg"
     "starship"
-    "tmux"
-    "tree"
     "watchman"
-    "wget"
   ];
 
   taps = [
@@ -66,7 +56,6 @@ let
     "gcloud-cli"
     "handbrake-app"
     "obsidian"
-    "orbstack"
     "postgres-app"
     "rectangle"
     "solidtime"
