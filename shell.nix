@@ -25,7 +25,7 @@ let
     szsh = "source ~/.zshrc";
 
     # Reload home manager and zsh
-    reload = "NIXPKGS_ALLOW_UNFREE=1 home-manager switch --impure --extra-experimental-features nix-command && HOMEBREW_GITHUB_API_TOKEN=$(gh auth token) brew bundle --global && source ~/.zshrc";
+    reload = "NIXPKGS_ALLOW_UNFREE=1 home-manager switch --impure --extra-experimental-features nix-command && HOMEBREW_GITHUB_API_TOKEN=$(gh auth token) brew bundle --global && brew cleanup && source ~/.zshrc";
 
     # Nix garbage collection + Homebrew cleanup
     garbage = "nix-collect-garbage -d && brew cleanup";
@@ -100,17 +100,19 @@ in
 
       # Build a Haskell project
       function hb() {
-        clear && cabal build "$@"
+        clear && cabal build --ghc-options=-Werror "$@"
       }
 
       # Build and test a Haskell project
       function hbt() {
-        clear && cabal build "$@" && cabal test "$@"
+        # -Werror is passed explicitly because a project's cabal.project.local
+        # often sets -Wwarn, which would otherwise override cabal.project's -Werror.
+        clear && cabal build --ghc-options=-Werror "$@" && cabal test --ghc-options=-Werror "$@"
       }
 
       # Build, test, and install a Haskell tool
       function hbti() {
-        clear && cabal build "$@" && cabal test "$@" && cabal install "$@" --overwrite-policy=always
+        clear && cabal build --ghc-options=-Werror "$@" && cabal test --ghc-options=-Werror "$@" && cabal install --ghc-options=-Werror "$@" --overwrite-policy=always
       }
 
       # Debug a Haskell project with ghcid

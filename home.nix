@@ -60,11 +60,13 @@ in
         extra-prog-path: ${homePath}/.local/bin
         installdir: ${homePath}/.local/bin
         jobs: $ncpus
-        nix: disable
         remote-build-reporting: none
         remote-repo-cache: ${homePath}/.cache/cabal/packages
         repository hackage.haskell.org
           url: http://hackage.haskell.org/
+      '';
+      ".npmrc".text = ''
+        ignore-scripts=true
       '';
     };
 
@@ -104,7 +106,7 @@ in
       enableDefaultConfig = false;
       extraOptionOverrides = {
         AddKeysToAgent = "yes";
-        IdentityFile = "${homePath}/.ssh/id_rsa";
+        IdentityFile = "${homePath}/.ssh/id_ed25519";
         IgnoreUnknown = "UseKeychain";
         TCPKeepAlive = "yes";
         UseKeychain = "yes";

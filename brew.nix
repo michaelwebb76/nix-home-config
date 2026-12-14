@@ -15,13 +15,17 @@ let
     "cabal-install"
     "curl"
     "direnv"
+    "fswatch"
     "gh"
     "git"
+    "git-surgeon"
     "kubernetes-cli"
     "minikube"
     "nixfmt"
     "node@22"
     "openbao"
+    "parallel"
+    "rtk"
     "prettier"
     {
       name = "redis";
@@ -32,6 +36,7 @@ let
   ];
 
   taps = [
+    "raine/git-surgeon"
     {
       name = "bellroy/tap";
       trusted = true;
@@ -58,8 +63,8 @@ let
     "obsidian"
     "postgres-app"
     "rectangle"
-    "solidtime"
     "spotify"
+    "transmit"
     "wealthfolio"
     "whatsapp"
     "zed"
@@ -102,7 +107,17 @@ in
     fi
   '';
 
-  home.activation.brewBundle = lib.hm.dag.entryAfter [ "installHomebrew" ] ''
+  # Trust must be recorded before `brew bundle` tries to load the formula.
+  home.activation.brewTrust = lib.hm.dag.entryAfter [ "installHomebrew" ] ''
+    for d in /opt/homebrew/bin /usr/local/bin; do
+      if [[ -x $d/brew ]]; then
+        $DRY_RUN_CMD $d/brew trust --formula raine/git-surgeon/git-surgeon || true
+        break
+      fi
+    done
+  '';
+
+  home.activation.brewBundle = lib.hm.dag.entryAfter [ "installHomebrew" "brewTrust" ] ''
     BREW_BIN=""
     if [[ -x /opt/homebrew/bin/brew ]]; then
       BREW_BIN=/opt/homebrew/bin/brew
@@ -121,8 +136,39 @@ in
       if [[ -n "$GH_BIN" ]]; then
         export HOMEBREW_GITHUB_API_TOKEN="$("$GH_BIN" auth token 2>/dev/null)"
       fi
+      $DRY_RUN_CMD "$BREW_BIN" update || true
       $DRY_RUN_CMD "$BREW_BIN" bundle --file="${config.home.homeDirectory}/.Brewfile"
+      $DRY_RUN_CMD "$BREW_BIN" upgrade || true
+
+      # bellroy/tap versions carry a "v" prefix, which Homebrew sorts below the
+      # old unprefixed versions, so `brew upgrade` never sees them as outdated.
+      # Reinstall whenever the installed version differs from the formula's.
+      for f in ${lib.escapeShellArgs brews}; do
+        installed="$("$BREW_BIN" list --versions "$f" | /usr/bin/awk '{print $2}')"
+        latest="$("$BREW_BIN" info --json=v2 "$f" | ${pkgs.jq}/bin/jq -r '.formulae[0].versions.stable')"
+        if [[ -n "$latest" && "$installed" != "$latest" ]]; then
+          $DRY_RUN_CMD "$BREW_BIN" reinstall "$f" || true
+        fi
+      done
       $DRY_RUN_CMD "$BREW_BIN" upgrade --cask --greedy claude-code@latest || true
     fi
+  '';
+
+  # One-time post-install setup that edits ~/.claude, so it needs claude installed too.
+  # Re-run one by deleting its marker in ~/.local/state/post-install/.
+  home.activation.claudeToolSetup = lib.hm.dag.entryAfter [ "brewBundle" ] ''
+    state="${config.home.homeDirectory}/.local/state/post-install"
+    setup() { # name, then the command and args to run
+      local name=$1; shift
+      for d in /opt/homebrew/bin /usr/local/bin; do
+        if [[ ! -f "$state/$name" && -x $d/$name && -x $d/claude ]]; then
+          $DRY_RUN_CMD $d/$name "$@" \
+            && $DRY_RUN_CMD /bin/mkdir -p "$state" \
+            && $DRY_RUN_CMD /usr/bin/touch "$state/$name" || true
+        fi
+      done
+    }
+    setup rtk init -g
+    setup git-surgeon install-skill --claude
   '';
 }
